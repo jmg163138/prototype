@@ -51,13 +51,7 @@ intro.addEventListener('touchend', event => {
 $('#skip').onclick = () => show('login');
 $('#back').onclick = () => show('intro');
 all('.social button').forEach(button => button.onclick = () => {
-  try {
-    if (localStorage.getItem('moa.subscriptions.v1')) {
-      location.href = 'subscriptions.html#home';
-      return;
-    }
-  } catch { /* Storage can be disabled in private browsing. */ }
-  show('home');
+  location.href = 'subscriptions.html#home';
 });
 all('[data-icon]').forEach(el => el.innerHTML = icon(el.dataset.icon));
 
@@ -72,31 +66,4 @@ rows('#sample', [
 ].map(([name,...data]) => [`<i>${icon(name)}</i>`,...data]));
 $('#dates').innerHTML = [...'일월화수목금토',29,30,...Array.from({length:31},(_,i)=>i+1)]
   .map(day => `<span class="${day===24?'selected':''}">${day}${[8,15].includes(day)?'<b>+1</b>':''}</span>`).join('');
-$('#bars').innerHTML = [70,70,88,88,88,106].map((height,i) =>
-  `<div style="height:${height}px"><span>${i+7}월</span></div>`).join('');
-rows('#payments', [
-  ['netflix.png','넷플릭스','13,500원'],
-  ['youtube.jpg','유튜브 프리미엄','14,900원'],
-  ['disney.jpg','디즈니+','9,900원']
-].map(([file,name,price]) => [`<img src="assets/${file}" alt="">`,name,'1월 20일',price]));
-rows('#checks', [
-  ['gift','티빙 무료체험 종료 예정','12월 24일 · 유료 결제 전 확인',2],
-  ['tag','스포티파이 할인 종료 예정','12월 27일 · 할인 종료일 확인',5],
-  ['calendar-x','넷플릭스 해지 예정일 임박','12월 29일 · 해지 일정 확인',7]
-].map(([name,title,detail,d]) => [`<i>${icon(name)}</i>`,title,detail,`<em>D-${d}</em>`]));
-$('nav').innerHTML = ['홈','구독목록','결제 일정','OTT 탐색','환경 설정'].map((label,i) =>
-  `<button disabled ${i?'':'aria-current="page"'}>${icon(['layout-grid','clipboard-list','calendar','square-play','settings'][i])}${label}</button>`).join('');
 show('intro');
-
-const subscriptionsTab = $('nav button:nth-child(2)');
-const allPayments = $('#home .list button');
-for (const link of [subscriptionsTab, allPayments]) {
-  link.disabled = false;
-  link.onclick = () => { location.href = 'subscriptions.html#list'; };
-}
-window.addEventListener('pageshow', event => {
-  if (!event.persisted || $('#home').hidden) return;
-  try {
-    if (localStorage.getItem('moa.subscriptions.v1')) location.replace('subscriptions.html#home');
-  } catch { /* The original demo remains available without local storage. */ }
-});

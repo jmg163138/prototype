@@ -1,75 +1,282 @@
-import React, { useState } from "react";
-import { Pressable as P, Platform, View } from "react-native";
-import Picker from "@react-native-community/datetimepicker";
-import { T, Btn, Popup, row, gray, dark, Icon, field } from "./ui";
+import React, { useState, useRef, useEffect } from "react";
+import {
+  View as V,
+  Pressable as P,
+  ScrollView,
+  Modal,
+  StyleSheet,
+  Keyboard,
+  useWindowDimensions,
+  Platform,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { T, Btn, row, gray, dark, Icon, field, blue, border } from "./ui";
+
+const years = Array.from({ length: 201 }, (_, i) => 1900 + i);
+const months = Array.from({ length: 36 }, (_, i) => (i % 12) + 1);
+const step = 44;
+function Wheel({
+  values,
+  value,
+  unit,
+  change,
+}: {
+  values: number[];
+  value: number;
+  unit: string;
+  change: (v: number) => void;
+}) {
+  const scroll = useRef<ScrollView>(null);
+  const repeated = unit === "월";
+  const index = values.indexOf(value) + (repeated ? 12 : 0);
+  const active = useRef(index);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function stop() {
+    if (timer.current) clearTimeout(timer.current);
+  }
+  function position(i: number) {
+    active.current = i;
+    scroll.current?.scrollTo({ y: i * step, animated: false });
+  }
+  useEffect(() => {
+    if (values[active.current] !== value) position(index);
+  }, [index, values.length]);
+  useEffect(() => stop, []);
+  function choose(i: number) {
+    stop();
+    const target = repeated ? 12 + (i % 12) : i;
+    position(target);
+    change(values[i]);
+  }
+  return (
+    <ScrollView
+      ref={scroll}
+      style={{ flex: 1, height: 132 }}
+      contentContainerStyle={{ paddingVertical: step }}
+      onContentSizeChange={() => position(index)}
+      showsVerticalScrollIndicator={false}
+      nestedScrollEnabled
+      snapToInterval={step}
+      decelerationRate="fast"
+      bounces={false}
+      scrollEventThrottle={16}
+      onScroll={(e) => {
+        const y = e.nativeEvent.contentOffset.y;
+        const i = Math.min(
+          values.length - 1,
+          Math.max(0, Math.round(y / step)),
+        );
+        stop();
+        if (i !== active.current) {
+          active.current = i;
+          change(values[i]);
+        }
+        if (
+          Platform.OS === "web" &&
+          (Math.abs(y - step * i) > 0.5 || (repeated && (i < 12 || i >= 24)))
+        )
+          timer.current = setTimeout(() => choose(i), 140);
+      }}
+      onMomentumScrollEnd={(e) => {
+        if (Platform.OS !== "web")
+          choose(
+            Math.min(
+              values.length - 1,
+              Math.max(0, Math.round(e.nativeEvent.contentOffset.y / step)),
+            ),
+          );
+      }}
+    >
+      {values.map((v, i) => (
+        <P
+          key={i}
+          accessibilityRole="button"
+          accessibilityState={{ selected: value === v }}
+          onPress={() => choose(i)}
+          style={{
+            height: step,
+            justifyContent: "center",
+            alignItems: "center",
+          }}
+        >
+          <T
+            n={value === v ? 18 : 14}
+            w={value === v ? 500 : 400}
+            c={value === v ? dark : gray}
+          >
+            {v}
+            {unit}
+          </T>
+        </P>
+      ))}
+    </ScrollView>
+  );
+}
 export default function DateField({
   value,
+  label,
   set,
+  nav,
 }: {
   value: string;
-  set: (s: string) => void;
+  label: string;
+  set: (v: string) => void;
+  nav: boolean;
 }) {
-  const [open, toggle] = useState(false),
-    [draft, pick] = useState(new Date());
-  function save(day: Date) {
-    set(
-      [
-        day.getFullYear(),
-        String(day.getMonth() + 1).padStart(2, "0"),
-        String(day.getDate()).padStart(2, "0"),
-      ].join("-"),
-    );
+  const [open, toggle] = useState(false);
+  const [[year, month, day], pick] = useState([2026, 12, 22]);
+  const { width, height } = useWindowDimensions();
+  const safe = useSafeAreaInsets();
+  const short = height < 500;
+  const bottom = safe.bottom + (nav ? (short ? 56 : 72) : 0);
+  const top = safe.top + (short ? 52 : 64) + 54;
+  const last = new Date(year, month, 0).getDate();
+  const days = Array.from({ length: last }, (_, i) => i + 1);
+  function select(y: number, m: number, d: number) {
+    pick([y, m, Math.min(d, new Date(y, m, 0).getDate())]);
+  }
+  function show() {
+    Keyboard.dismiss();
+    const [y, m, d] = (value || "2026-12-22").split("-").map(Number);
+    select(y, m, d);
+    toggle(true);
+  }
+  function close() {
     toggle(false);
   }
-  const ios = Platform.OS === "ios";
-  const picker = (
-    <Picker
-      value={draft}
-      mode="date"
-      display={ios ? "spinner" : "default"}
-      themeVariant="light"
-      onChange={(e, d) => {
-        if (e.type !== "set" || !d) toggle(false);
-        else if (ios) pick(d);
-        else save(d);
-      }}
-    />
-  );
   return (
     <>
       <P
-        style={[row, field, { gap: 2, paddingHorizontal: 9 }]}
-        onLongPress={() => set("")}
-        onPress={() => {
-          pick(value ? new Date(value + "T12:00:00") : new Date());
-          toggle(true);
-        }}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        style={[row, field, { gap: 2, paddingHorizontal: 11 }]}
+        onPress={show}
+        onLongPress={label === "다음 결제일" ? undefined : () => set("")}
       >
         <T c={value ? dark : gray}>{value || "YYYY-MM-DD"}</T>
         <Icon name="calendar" size={16} />
       </P>
-      {open &&
-        (ios ? (
-          <Popup close={() => toggle(false)}>
-            {picker}
-            <View style={row}>
-              <Btn
-                on={() => {
-                  set("");
-                  toggle(false);
+      {open && (
+        <Modal
+          transparent
+          visible
+          supportedOrientations={[
+            "portrait",
+            "portrait-upside-down",
+            "landscape-left",
+            "landscape-right",
+          ]}
+          onRequestClose={close}
+        >
+          <V
+            style={{
+              flex: 1,
+              marginBottom: bottom,
+              marginTop: height - top - bottom >= 310 ? top : safe.top,
+              width: Math.min(500, width - safe.left - safe.right),
+              alignSelf: "center",
+              justifyContent: "flex-end",
+            }}
+          >
+            <P
+              accessibilityLabel="닫기"
+              onPress={close}
+              style={[
+                StyleSheet.absoluteFill,
+                { backgroundColor: "rgba(17,24,39,.42)" },
+              ]}
+            />
+            <V
+              style={{
+                maxHeight: "100%",
+                borderTopLeftRadius: 20,
+                borderTopRightRadius: 20,
+                backgroundColor: "white",
+                overflow: "hidden",
+              }}
+            >
+              <ScrollView
+                nestedScrollEnabled
+                contentContainerStyle={{
+                  padding: short ? 10 : 20,
+                  gap: short ? 8 : 19,
+                  minHeight: short ? 240 : 310,
+                  justifyContent: "space-between",
                 }}
-                s={{ flex: 1 }}
               >
-                지우기
-              </Btn>
-              <Btn on={() => save(draft)} s={{ flex: 1 }}>
-                확인
-              </Btn>
-            </View>
-          </Popup>
-        ) : (
-          picker
-        ))}
+                <V style={row}>
+                  <T n={18} w={500}>
+                    {label}
+                  </T>
+                  <P
+                    accessibilityLabel="선택 취소"
+                    hitSlop={10}
+                    onPress={close}
+                  >
+                    <Icon name="x" />
+                  </P>
+                </V>
+                <V
+                  style={[
+                    border,
+                    row,
+                    {
+                      gap: 0,
+                      height: 144,
+                      borderRadius: 10,
+                      paddingHorizontal: 6,
+                    },
+                  ]}
+                >
+                  <V
+                    style={{
+                      position: "absolute",
+                      left: 7,
+                      right: 7,
+                      top: 49,
+                      height: 44,
+                      borderRadius: 10,
+                      backgroundColor: "#EAF2FF",
+                    }}
+                  />
+                  <Wheel
+                    unit="년"
+                    values={years}
+                    value={year}
+                    change={(v) => select(v, month, day)}
+                  />
+                  <Wheel
+                    unit="월"
+                    values={months}
+                    value={month}
+                    change={(v) => select(year, v, day)}
+                  />
+                  <Wheel
+                    unit="일"
+                    values={days}
+                    value={day}
+                    change={(v) => select(year, month, v)}
+                  />
+                </V>
+                <Btn
+                  fill={blue}
+                  s={{ height: 48, borderRadius: 10 }}
+                  on={() => {
+                    set(
+                      [year, month, day]
+                        .map((v) => String(v).padStart(2, "0"))
+                        .join("-"),
+                    );
+                    close();
+                  }}
+                >
+                  확인
+                </Btn>
+              </ScrollView>
+            </V>
+          </V>
+        </Modal>
+      )}
     </>
   );
 }

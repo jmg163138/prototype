@@ -1,3 +1,4 @@
+import { Dropdown } from "./RegistrationControls";
 import React, { useState } from "react";
 import { View as V, Pressable as P, TextInput } from "react-native";
 import {
@@ -14,25 +15,30 @@ import {
   Brand,
   Icon,
   Popup,
-  Select,
   line,
   bg,
 } from "./ui";
 import {
   Sub,
   total,
+  enteredTotal,
   category,
   money,
   period,
   date,
   historyDate,
+  months,
+  isActive,
+  states,
   countdown,
   sorted,
 } from "./model";
 export function List({
+  register,
   items,
   open,
 }: {
+  register: () => void;
   items: Sub[];
   open: (s: Sub) => void;
 }) {
@@ -48,6 +54,8 @@ export function List({
         (status === "전체 상태" || status === s.state),
     ),
   );
+  const sum = enteredTotal(results);
+  const monthlyEstimate = total(results);
   if (sort === "금액 순") results.sort((a, b) => b.price - a.price);
   if (sort === "이름 순")
     results.sort((a, b) => a.name.localeCompare(b.name, "ko"));
@@ -58,7 +66,7 @@ export function List({
           <T n={16} w={700}>
             전체 구독 {items.length}개
           </T>
-          <Btn fill={blue} s={{ width: "48%" }}>
+          <Btn on={register} fill={blue} s={{ width: "48%" }}>
             + 구독 등록
           </Btn>
         </V>
@@ -71,19 +79,22 @@ export function List({
           onChangeText={search}
         />
         <V style={[row, { gap: 5 }]}>
-          <Select
+          <Dropdown
+            label="카테고리"
             filter
             value={cat}
-            options={["카테고리", "영상", "음악"]}
+            options={["카테고리", "영상", "음악", "기타"]}
             set={filter}
           />
-          <Select
+          <Dropdown
+            label="구독 상태"
             filter
             value={status}
-            options={["전체 상태", "이용 중", "일시 정지", "해지"]}
+            options={["전체 상태", ...states]}
             set={state}
           />
-          <Select
+          <Dropdown
+            label="정렬"
             filter
             value={sort}
             options={["결제일 순", "금액 순", "이름 순"]}
@@ -109,20 +120,18 @@ export function List({
           </Card>
         </P>
       ))}
-      <Card s={{ ...row, minHeight: 90 }}>
-        <V style={{ gap: 5 }}>
+      <Card s={{ minHeight: 90, justifyContent: "center", gap: 5 }}>
+        <T n={12} c={gray}>
+          총 {results.length}개 · 입력 금액 합계
+        </T>
+        <T n={24} c={blue} w={700}>
+          {money(sum)}
+        </T>
+        {Math.round(monthlyEstimate) !== sum && (
           <T n={12} c={gray}>
-            총 {results.length}개 · 월 예상 합계
+            월 예상 합계 {money(monthlyEstimate)}
           </T>
-          <T n={24} c={blue} w={700}>
-            {money(total(results))}
-          </T>
-        </V>
-        <V style={{ width: "42%", alignItems: "center" }}>
-          <T n={16} c={gray}>
-            ‹ 1 ›
-          </T>
-        </V>
+        )}
       </Card>
     </>
   );
@@ -140,12 +149,21 @@ export function Detail({
 }) {
   const [confirm, ask] = useState(false);
   const info = [
-    [s.cycle === "월간" ? "월 결제 금액" : "연 결제 금액", money(s.price)],
+    [
+      s.cycle === "월간"
+        ? "월 결제 금액"
+        : s.cycle === "연간"
+          ? "연 결제 금액"
+          : "결제 금액",
+      money(s.price),
+    ],
     ["결제 수단", s.method || "----"],
     ["결제 주기", period(s)],
     ["다음 결제일", date(s.due)],
     ["구독 시작일", date(s.start)],
     ["해지 예정일", date(s.cancel)],
+    ...(s.trial ? [["무료체험 종료일", date(s.trial)]] : []),
+    ...(s.discount ? [["할인 종료일", date(s.discount)]] : []),
     ["메모", s.memo || "----"],
   ];
   return (
@@ -197,7 +215,7 @@ export function Detail({
           style={[row, { borderTopWidth: 1, borderColor: line, paddingTop: 8 }]}
         >
           <T>결제 예정 알림</T>
-          <Badge wide>{s.state === "이용 중" ? "활성화" : "비활성화"}</Badge>
+          <Badge wide>{isActive(s) ? "활성화" : "비활성화"}</Badge>
         </V>
         <Btn on={schedule} s={{ height: 41 }}>
           결제 일정 보기
@@ -207,7 +225,7 @@ export function Detail({
         <T n={18} w={500}>
           결제 일정 기록 (예상)
         </T>
-        {[0, 1, 2].map((i) => (
+        {(months(s) ? [0, 1, 2] : [0]).map((i) => (
           <V key={i} style={[row, { flexWrap: "wrap" }]}>
             <T>{historyDate(s, i)}</T>
             <T w={700}>{money(s.price)}</T>

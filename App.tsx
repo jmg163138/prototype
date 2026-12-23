@@ -13,18 +13,20 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { T, Icon, row, gray, blue, bg, line, border } from "./src/ui";
-import { initial, key, Sub } from "./src/model";
+import { initial, key, Sub, emptySubscription, category } from "./src/model";
 import { List, Detail } from "./src/Subscriptions";
 import Edit from "./src/Edit";
 import Home from "./src/Home";
 import { Intro, Login } from "./src/Intro";
-type Page = "intro" | "login" | "home" | "list" | "detail" | "edit";
+type Page =
+  "intro" | "login" | "home" | "list" | "detail" | "edit" | "register";
 const pages = {
   intro: ["", ""],
   login: ["간편 로그인", ""],
   home: ["", ""],
   list: ["구독 목록", "등록된 구독을 검색하고 상세 정보를 관리하세요."],
   detail: ["구독 상세", "등록한 구독 정보와 결제 일정을 확인하세요."],
+  register: ["구독 등록", "이용 중인 서비스를 등록하고 관리하세요."],
   edit: ["구독 수정", "기존 구독 정보를 변경하세요."],
 };
 export default function App() {
@@ -36,12 +38,19 @@ export default function App() {
     KR700: require("@expo-google-fonts/noto-sans-kr/700Bold/NotoSansKR_700Bold.ttf"),
   });
   const [page, go] = useState<Page>(
-    Platform.OS === "web" && location.hash === "#list"
-      ? "list"
-      : Platform.OS === "web" && location.hash === "#home"
-        ? "home"
-        : "intro",
+    Platform.OS === "web" && location.hash === "#register"
+      ? "register"
+      : Platform.OS === "web" && location.hash === "#list"
+        ? "list"
+        : Platform.OS === "web" && location.hash === "#home"
+          ? "home"
+          : "intro",
   );
+  const [origin, setOrigin] = useState<"home" | "list">("home");
+  function register() {
+    setOrigin(page === "list" ? "list" : "home");
+    go("register");
+  }
   const [slide, move] = useState(0),
     [items, set] = useState(initial),
     [id, select] = useState(0),
@@ -59,7 +68,10 @@ export default function App() {
   function update(data: Sub[], to: Page) {
     set(data);
     go(to);
-    AsyncStorage.setItem(key, JSON.stringify(data))
+    AsyncStorage.setItem(
+      key,
+      JSON.stringify(data.map((s) => ({ ...s, category: category(s) }))),
+    )
       .then(() => fail(false))
       .catch(() => fail(true));
   }
@@ -69,13 +81,15 @@ export default function App() {
   }
   const item = items.find((s) => s.id === id)!;
   const back =
-    page === "edit"
-      ? "detail"
-      : page === "detail"
-        ? "list"
-        : page === "login"
-          ? "intro"
-          : null;
+    page === "register"
+      ? origin
+      : page === "edit"
+        ? "detail"
+        : page === "detail"
+          ? "list"
+          : page === "login"
+            ? "intro"
+            : null;
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       if (back) go(back);
@@ -84,10 +98,10 @@ export default function App() {
       return true;
     });
     return () => sub.remove();
-  }, [page]);
+  }, [page, origin]);
   if (!ready || (!fonts && !error)) return null;
   const intro = page === "intro",
-    nav = ["list", "detail", "home"].includes(page),
+    nav = ["list", "detail", "home", "register"].includes(page),
     home = page === "home";
   return (
     <SafeAreaProvider>
@@ -160,6 +174,9 @@ export default function App() {
               기기 저장소에 접근할 수 없어 변경사항이 유지되지 않을 수 있습니다.
             </T>
           )}
+          {page === "register" && (
+            <Title label={pages.register[0]} back={() => go(origin)} />
+          )}
           {intro ? (
             <Intro index={slide} move={move} login={() => go("login")} />
           ) : page === "login" ? (
@@ -174,7 +191,7 @@ export default function App() {
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={{ paddingBottom: 28 }}
             >
-              {!home && (
+              {!home && page !== "register" && (
                 <Title
                   label={pages[page][0]}
                   back={back ? () => go(back) : undefined}
@@ -193,7 +210,8 @@ export default function App() {
                     n={page === "detail" ? 12 : 14}
                     c={gray}
                     s={{
-                      marginTop: page === "edit" ? 8 : 16,
+                      marginTop:
+                        page === "register" ? 4 : page === "edit" ? 8 : 16,
                       marginBottom: page === "edit" ? 0 : -8,
                     }}
                   >
@@ -201,9 +219,9 @@ export default function App() {
                   </T>
                 )}
                 {home ? (
-                  <Home items={items} open={open} list={() => go("list")} />
+                  <Home register={register} items={items} open={open} />
                 ) : page === "list" ? (
-                  <List items={items} open={open} />
+                  <List register={register} items={items} open={open} />
                 ) : page === "detail" ? (
                   <Detail
                     item={item}
@@ -215,6 +233,13 @@ export default function App() {
                       )
                     }
                     schedule={() => scroll.current?.scrollToEnd()}
+                  />
+                ) : page === "register" ? (
+                  <Edit
+                    registering
+                    item={emptySubscription(items)}
+                    cancel={() => go(origin)}
+                    save={(s) => update([...items, s], "list")}
                   />
                 ) : (
                   <Edit

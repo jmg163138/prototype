@@ -1,4 +1,4 @@
-import React, { ReactNode, useState } from "react";
+import React, { ReactNode } from "react";
 import {
   View as V,
   Text,
@@ -7,7 +7,6 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
-  useWindowDimensions,
   ViewStyle,
   TextStyle,
 } from "react-native";
@@ -163,11 +162,17 @@ export function Brand({
           justifyContent: "center",
         }}
       >
-        <Image
-          source={catalog[item.brand].logo}
-          resizeMode={item.brand ? "cover" : "contain"}
-          style={{ height: item.brand ? size : 22, width: size }}
-        />
+        {item.brand < 0 ? (
+          <T c="white" w={700}>
+            {Array.from(item.name)[0]}
+          </T>
+        ) : (
+          <Image
+            source={catalog[item.brand].logo}
+            resizeMode={item.brand ? "cover" : "contain"}
+            style={{ height: item.brand ? size : 22, width: size }}
+          />
+        )}
       </V>
       <V style={{ flex: 1 }}>
         <T w={500}>{item.name}</T>
@@ -226,73 +231,5 @@ export function Popup({
         </V>
       </V>
     </Modal>
-  );
-}
-export function Select({
-  value,
-  options,
-  set,
-  filter = false,
-  placeholder,
-}: {
-  value: string;
-  options: string[];
-  set: (v: string) => void;
-  filter?: boolean;
-  placeholder?: string;
-}) {
-  const [open, toggle] = useState(false);
-  const { width, fontScale } = useWindowDimensions();
-  const compact = width / fontScale < 365 && filter;
-  return (
-    <>
-      <P
-        onPress={() => toggle(true)}
-        accessibilityRole="button"
-        style={[
-          row,
-          field,
-          filter
-            ? {
-                minHeight: 44,
-                height: "auto",
-                borderRadius: 8,
-                borderColor: line,
-                paddingHorizontal: compact ? 2 : 6,
-                justifyContent: "center",
-                gap: 2,
-                flex: 1,
-              }
-            : {},
-        ]}
-      >
-        <T
-          n={compact ? 12 : 14}
-          c={value ? dark : gray}
-          w={filter ? 500 : 400}
-          s={{ flexShrink: 1 }}
-        >
-          {value || placeholder}
-        </T>
-        <Icon name="chevron-down" size={compact ? 13 : 16} />
-      </P>
-      {open && (
-        <Popup close={() => toggle(false)}>
-          {options.map((opt) => (
-            <P
-              key={opt}
-              onPress={(e) => {
-                e.stopPropagation();
-                toggle(false);
-                set(opt);
-              }}
-              style={{ minHeight: 46, justifyContent: "center" }}
-            >
-              <T c={opt === value ? blue : dark}>{opt || placeholder}</T>
-            </P>
-          ))}
-        </Popup>
-      )}
-    </>
   );
 }
