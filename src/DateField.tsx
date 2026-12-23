@@ -34,7 +34,9 @@ function Wheel({
   function stop() {
     if (timer.current) clearTimeout(timer.current);
   }
+  const sliding = useRef(false);
   function position(i: number) {
+    sliding.current = false;
     active.current = i;
     scroll.current?.scrollTo({ y: i * step, animated: false });
   }
@@ -48,8 +50,29 @@ function Wheel({
     position(target);
     change(values[i]);
   }
+  function slideTo(i: number) {
+    stop();
+    // Animate to the tapped copy, then recenter the repeating month wheel.
+    const target = repeated
+      ? i + 12 * Math.round((active.current - i) / 12)
+      : i;
+    sliding.current = true;
+    active.current = target;
+    change(values[i]);
+    scroll.current?.scrollTo({ y: target * step, animated: true });
+    timer.current = setTimeout(
+      () => position(repeated ? 12 + (i % 12) : i),
+      550,
+    );
+  }
+  function interrupt() {
+    stop();
+    sliding.current = false;
+  }
   return (
     <ScrollView
+      onScrollBeginDrag={interrupt}
+      onTouchStart={interrupt}
       ref={scroll}
       style={{ flex: 1, height: 132 }}
       contentContainerStyle={{ paddingVertical: step }}
@@ -62,6 +85,14 @@ function Wheel({
       scrollEventThrottle={16}
       onScroll={(e) => {
         const y = e.nativeEvent.contentOffset.y;
+        if (sliding.current) {
+          if (Math.abs(y - active.current * step) < 0.5) {
+            stop();
+            sliding.current = false;
+            if (repeated) position(12 + (active.current % 12));
+          }
+          return;
+        }
         const i = Math.min(
           values.length - 1,
           Math.max(0, Math.round(y / step)),
@@ -78,7 +109,7 @@ function Wheel({
           timer.current = setTimeout(() => choose(i), 140);
       }}
       onMomentumScrollEnd={(e) => {
-        if (Platform.OS !== "web")
+        if (Platform.OS !== "web" && !sliding.current)
           choose(
             Math.min(
               values.length - 1,
@@ -92,7 +123,7 @@ function Wheel({
           key={i}
           accessibilityRole="button"
           accessibilityState={{ selected: value === v }}
-          onPress={() => choose(i)}
+          onPress={() => slideTo(i)}
           style={{
             height: step,
             justifyContent: "center",
@@ -113,23 +144,25 @@ function Wheel({
   );
 }
 export default function DateField({
+  clearable = false,
+  monthOnly = false,
   value,
   label,
   set,
-  nav,
 }: {
+  clearable?: boolean;
+  monthOnly?: boolean;
   value: string;
   label: string;
   set: (v: string) => void;
-  nav: boolean;
 }) {
   const [open, toggle] = useState(false);
   const [[year, month, day], pick] = useState([2026, 12, 22]);
   const { width, height } = useWindowDimensions();
   const safe = useSafeAreaInsets();
   const short = height < 500;
-  const bottom = safe.bottom + (nav ? (short ? 56 : 72) : 0);
-  const top = safe.top + (short ? 52 : 64) + 54;
+  const bottom = safe.bottom + (short ? 56 : 72);
+  const top = safe.top + (short ? 52 : 64) + (monthOnly ? 0 : 54);
   const last = new Date(year, month, 0).getDate();
   const days = Array.from({ length: last }, (_, i) => i + 1);
   function select(y: number, m: number, d: number) {
@@ -146,16 +179,58 @@ export default function DateField({
   }
   return (
     <>
-      <P
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        style={[row, field, { gap: 2, paddingHorizontal: 11 }]}
-        onPress={show}
-        onLongPress={label === "다음 결제일" ? undefined : () => set("")}
-      >
-        <T c={value ? dark : gray}>{value || "YYYY-MM-DD"}</T>
-        <Icon name="calendar" size={16} />
-      </P>
+      {monthOnly ? (
+        <P
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          onPress={show}
+          style={[row, { alignSelf: "flex-start" }]}
+        >
+          <T n={22} w={700}>
+            {value.slice(0, 4)}년 {Number(value.slice(5, 7))}월
+          </T>
+          <Icon name="chevron-down" color={dark} size={20} />
+        </P>
+      ) : clearable && value ? (
+        <V style={[row, field, { gap: 0, paddingHorizontal: 0 }]}>
+          <P
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            onPress={show}
+            style={{
+              flex: 1,
+              height: "100%",
+              justifyContent: "center",
+              paddingLeft: 11,
+            }}
+          >
+            <T>{value}</T>
+          </P>
+          <P
+            accessibilityRole="button"
+            accessibilityLabel={label + " 지우기"}
+            onPress={() => set("")}
+            style={{
+              width: 40,
+              height: "100%",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Icon name="mynaui:x-square" size={20} />
+          </P>
+        </V>
+      ) : (
+        <P
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          style={[row, field, { gap: 2, paddingHorizontal: 11 }]}
+          onPress={show}
+        >
+          <T c={value ? dark : gray}>{value || "YYYY-MM-DD"}</T>
+          <Icon name="calendar" size={16} />
+        </P>
+      )}
       {open && (
         <Modal
           transparent
@@ -173,7 +248,7 @@ export default function DateField({
               flex: 1,
               marginBottom: bottom,
               marginTop: height - top - bottom >= 310 ? top : safe.top,
-              width: Math.min(500, width - safe.left - safe.right),
+              width: Math.min(390, width - safe.left - safe.right),
               alignSelf: "center",
               justifyContent: "flex-end",
             }}
@@ -251,12 +326,14 @@ export default function DateField({
                     value={month}
                     change={(v) => select(year, v, day)}
                   />
-                  <Wheel
-                    unit="일"
-                    values={days}
-                    value={day}
-                    change={(v) => select(year, month, v)}
-                  />
+                  {!monthOnly && (
+                    <Wheel
+                      unit="일"
+                      values={days}
+                      value={day}
+                      change={(v) => select(year, month, v)}
+                    />
+                  )}
                 </V>
                 <Btn
                   fill={blue}

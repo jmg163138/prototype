@@ -9,7 +9,18 @@ import {
   StyleSheet,
   useWindowDimensions,
 } from "react-native";
-import { T, Card, row, blue, gray, dark, field, Icon, border } from "./ui";
+import {
+  ServiceLogo,
+  T,
+  Card,
+  row,
+  blue,
+  gray,
+  dark,
+  field,
+  Icon,
+  border,
+} from "./ui";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { catalog, money } from "./model";
 const preview = [
@@ -21,8 +32,8 @@ const preview = [
 ];
 const pages = [
   [0, 1, 2, 3],
-  [4, 0, 1, 2],
-  [3, 4, 0, 1],
+  [4, 5, 6, 7],
+  [8, 9, 10, 11],
 ];
 export function Recommendations({
   select,
@@ -47,7 +58,11 @@ export function Recommendations({
       <V
         style={[
           row,
-          { alignItems: "flex-start", gap: 0, marginRight: compact ? 18 : 9 },
+          {
+            alignItems: "flex-start",
+            gap: 0,
+            marginHorizontal: compact ? 6 : 0,
+          },
         ]}
       >
         {pages[page].map((i) => (
@@ -70,38 +85,63 @@ export function Recommendations({
                 borderColor: "#E2E8F0",
               }}
             >
-              <Image
-                source={preview[i]}
-                style={{ width: i === 1 ? 22 : 36, height: i === 0 ? 23 : 36 }}
-                resizeMode="contain"
-              />
+              {i >= preview.length ? (
+                <ServiceLogo brand={i} />
+              ) : (
+                <Image
+                  source={preview[i]}
+                  style={{
+                    width: i === 1 ? 22 : 36,
+                    height: i === 0 ? 23 : 36,
+                  }}
+                  resizeMode="contain"
+                />
+              )}
             </V>
-            <T n={compact ? 11 : 12} s={{ textAlign: "center" }}>
+            <T
+              n={compact ? (i === 7 ? 10 : 11) : 12}
+              s={{ textAlign: "center" }}
+            >
               {i === 1 ? "유튜브" : catalog[i].name}
             </T>
           </P>
         ))}
       </V>
-      <P
-        accessibilityLabel="다음 추천 서비스"
-        accessibilityRole="button"
-        onPress={() => move((page + 1) % pages.length)}
-        style={[
-          border,
-          {
-            position: "absolute",
-            right: compact ? -7 : -12,
-            top: 58,
-            width: 36,
-            height: 36,
-            borderRadius: 18,
-            alignItems: "center",
-            justifyContent: "center",
-          },
-        ]}
-      >
-        <Icon name="chevron-right" />
-      </P>
+
+      {([-1, 1] as const).map((step) => {
+        const to = page + step;
+        if (to < 0 || to >= pages.length) return null;
+        const edge = compact ? -9 : -15;
+        return (
+          <P
+            key={step}
+            accessibilityLabel={
+              step === 1 ? "다음 추천 서비스" : "이전 추천 서비스"
+            }
+            accessibilityRole="button"
+            hitSlop={5}
+            onPress={() => move(to)}
+            style={[
+              border,
+              {
+                position: "absolute",
+                ...(step === 1 ? { right: edge } : { left: edge }),
+                top: 60,
+                width: 30,
+                height: 30,
+                borderRadius: 15,
+                alignItems: "center",
+                justifyContent: "center",
+              },
+            ]}
+          >
+            <Icon
+              name={step === 1 ? "chevron-right" : "chevron-left"}
+              color="#A8B6CE"
+            />
+          </P>
+        );
+      })}
       <V style={[row, { justifyContent: "center", gap: 12 }]}>
         {pages.map((_, i) => (
           <V
@@ -123,13 +163,17 @@ export function Dropdown({
   value,
   options,
   prices,
+  usd,
   set,
   placeholder,
   filter = false,
+  minMenuWidth = 0,
 }: {
   label: string;
   value: string;
   options: string[];
+  minMenuWidth?: number;
+  usd?: boolean;
   prices?: Record<string, number>;
   set: (v: string) => void;
   placeholder?: string;
@@ -186,6 +230,7 @@ export function Dropdown({
           field,
           row,
           { gap: 2 },
+          prices && { height: "auto", minHeight: 44, paddingVertical: 5 },
           filter && {
             minHeight: 44,
             height: "auto",
@@ -198,7 +243,7 @@ export function Dropdown({
         ]}
       >
         <T
-          n={compact ? 12 : 14}
+          n={compact || (minMenuWidth && width / fontScale < 390) ? 12 : 14}
           w={filter ? 500 : 400}
           c={value ? dark : gray}
           s={{ flexShrink: 1 }}
@@ -235,7 +280,10 @@ export function Dropdown({
                 {
                   position: "absolute",
                   left: anchor.left,
-                  width: anchor.width,
+                  width: Math.min(
+                    width - anchor.left - safe.right - 8,
+                    Math.max(anchor.width, minMenuWidth * fontScale),
+                  ),
                   ...(flip
                     ? { bottom: height - anchor.top + 6 }
                     : { top: below }),
@@ -279,7 +327,7 @@ export function Dropdown({
                       </T>
                       {!!prices?.[opt] && (
                         <T n={12} c={selected ? blue : gray}>
-                          {money(prices[opt])}
+                          {usd ? "$" + prices[opt] : money(prices[opt])}
                         </T>
                       )}
                     </P>

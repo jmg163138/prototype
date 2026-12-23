@@ -29,6 +29,7 @@ import {
   methods,
   states,
   cycles,
+  hasPlanCycles,
   validate,
 } from "./model";
 import { Dropdown, Recommendations } from "./RegistrationControls";
@@ -67,14 +68,41 @@ export default function Edit({
 }) {
   const [s, change] = useState(() => ({ ...item })),
     [expanded, expand] = useState(!registering),
-    [selected, mark] = useState(false),
     [error, warn] = useState("");
   const { width, fontScale } = useWindowDimensions();
-  const available = Math.min(500, width) / fontScale;
+  const available = Math.min(390, width) / fontScale;
   const narrow = available < 370;
   const stacked = available < 330;
 
-  const prices = catalog[s.brand]?.prices ?? {};
+  const serviceInfo = catalog[s.brand];
+  const usd = serviceInfo?.currency === "USD";
+  const manual = s.plan === custom || !!(usd && s.plan);
+  const prices: Record<string, number> = { ...serviceInfo?.prices };
+  for (const [name, amount] of Object.entries(serviceInfo?.annualPrices ?? {}))
+    prices[name + " 연간"] = amount;
+  function selectPlan(plan: string) {
+    if (plan === s.plan) return;
+    patch({
+      plan,
+      price: plan === custom || usd ? 0 : prices[plan],
+      ...(hasPlanCycles(s.brand) && plan !== custom
+        ? { cycle: plan.endsWith(" 연간") ? "연간" : "월간" }
+        : {}),
+    });
+  }
+  function selectCycle(cycle: string) {
+    if (s.cycle === cycle) return;
+    if (hasPlanCycles(s.brand) && s.plan && s.plan !== custom) {
+      const name = s.plan.replace(/ 연간$/, "");
+      if (
+        cycle === "월간" ||
+        (cycle === "연간" && serviceInfo.annualPrices?.[name])
+      )
+        return selectPlan(cycle === "월간" ? name : name + " 연간");
+      return patch({ cycle, plan: custom, price: 0 });
+    }
+    patch({ cycle });
+  }
   const plans =
     s.brand === 0 ? ["베이직", "스탠다드", "프리미엄"] : Object.keys(prices);
   function patch(part: Partial<Sub>) {
@@ -82,11 +110,17 @@ export default function Edit({
     warn("");
   }
   function service(brand: number, name = catalog[brand].name) {
-    mark(true);
     patch({
       name,
       brand,
-      ...(brand !== s.brand ? { price: 0, plan: brand < 0 ? custom : "" } : {}),
+      ...(brand !== s.brand
+        ? {
+            price: 0,
+            plan: Object.keys(catalog[brand]?.prices ?? {}).length
+              ? ""
+              : custom,
+          }
+        : {}),
     });
   }
   function rename(name: string) {
@@ -109,8 +143,8 @@ export default function Edit({
     return (
       <Field half={!narrow && k !== "due"} label={label} required={k === "due"}>
         <DateField
+          clearable={k !== "due"}
           label={label}
-          nav={registering}
           value={s[k]}
           set={(v) => patch({ [k]: v })}
         />
@@ -140,14 +174,7 @@ export default function Edit({
             <V
               style={[field, { justifyContent: "center", backgroundColor: bg }]}
             >
-              <T c={gray}>
-                {!selected &&
-                registering &&
-                s.brand === 0 &&
-                s.name === item.name
-                  ? "자동 입력"
-                  : category(s)}
-              </T>
+              <T c={gray}>{s.name.trim() ? category(s) : "자동 입력"}</T>
             </V>
           </Field>
           <Field half={!stacked} label="구독 상태" required>
@@ -166,18 +193,10 @@ export default function Edit({
               value={s.plan}
               placeholder="선택: 요금제"
               prices={prices}
+              minMenuWidth={serviceInfo?.name === "디스코드" ? 208 : undefined}
+              usd={usd}
               options={[...plans, custom]}
-              set={(plan) =>
-                patch({
-                  plan,
-                  price:
-                    plan === custom
-                      ? s.plan === custom
-                        ? s.price
-                        : 0
-                      : prices[plan],
-                })
-              }
+              set={selectPlan}
             />
           </Field>
           <Field half={!stacked} label="결제 금액" required>
@@ -186,12 +205,10 @@ export default function Edit({
                 field,
                 row,
                 { gap: 3 },
-                s.plan === custom
-                  ? { borderColor: blue }
-                  : { backgroundColor: bg },
+                manual ? { borderColor: blue } : { backgroundColor: bg },
               ]}
             >
-              {s.plan === custom ? (
+              {manual ? (
                 <TextInput
                   accessibilityLabel="결제 금액"
                   style={[font(), { flex: 1, minWidth: 0, padding: 0 }]}
@@ -220,9 +237,13 @@ export default function Edit({
         <T n={12} c={gray}>
           {!s.plan
             ? "요금제를 선택하거나 직접 입력할 수 있어요."
-            : s.plan === custom
-              ? "결제 금액을 직접 입력해 주세요."
-              : "선택한 요금제의 금액이 자동 입력됩니다."}
+            : usd && s.plan !== custom
+              ? "Professional 1석 $" +
+                prices[s.plan] +
+                " · 실제 결제 금액을 원화로 입력해 주세요."
+              : manual
+                ? "결제 금액을 직접 입력해 주세요."
+                : "선택한 요금제의 금액이 자동 입력됩니다."}
         </T>
         {dates("다음 결제일", "due")}
         <V style={columns}>
@@ -231,7 +252,7 @@ export default function Edit({
               label="결제 주기"
               value={s.cycle}
               options={cycles}
-              set={(cycle) => patch({ cycle })}
+              set={selectCycle}
             />
           </Field>
           <Field half={!narrow} label="결제 수단">
@@ -302,11 +323,7 @@ export default function Edit({
             변경사항 미리보기
           </T>
           <V style={row}>
-            <Brand
-              item={s}
-              desc={category(s) === "영상" ? "OTT" : category(s)}
-              size={38}
-            />
+            <Brand item={s} desc={category(s)} size={38} />
             <T n={16} w={500}>
               {money(s.price)}
             </T>

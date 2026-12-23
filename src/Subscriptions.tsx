@@ -21,14 +21,16 @@ import {
 import {
   Sub,
   total,
-  enteredTotal,
   category,
+  categories,
   money,
   period,
   date,
   historyDate,
   months,
   isActive,
+  scheduledOn,
+  localDay,
   states,
   countdown,
   sorted,
@@ -42,6 +44,7 @@ export function List({
   items: Sub[];
   open: (s: Sub) => void;
 }) {
+  const searchInput = React.useRef<TextInput>(null);
   const [q, search] = useState(""),
     [cat, filter] = useState("카테고리"),
     [status, state] = useState("전체 상태"),
@@ -54,36 +57,47 @@ export function List({
         (status === "전체 상태" || status === s.state),
     ),
   );
-  const sum = enteredTotal(results);
   const monthlyEstimate = total(results);
   if (sort === "금액 순") results.sort((a, b) => b.price - a.price);
   if (sort === "이름 순")
     results.sort((a, b) => a.name.localeCompare(b.name, "ko"));
   return (
     <>
-      <Card s={{ minHeight: 190, justifyContent: "space-between" }}>
-        <V style={row}>
-          <T n={16} w={700}>
-            전체 구독 {items.length}개
-          </T>
-          <Btn on={register} fill={blue} s={{ width: "48%" }}>
-            + 구독 등록
-          </Btn>
+      <Card s={{ minHeight: 190, gap: 11, justifyContent: "center" }}>
+        <V style={[field, row, { borderRadius: 8, paddingRight: 0 }]}>
+          <TextInput
+            ref={searchInput}
+            style={[
+              font(),
+              { flex: 1, minWidth: 0, height: "100%", padding: 0 },
+            ]}
+            returnKeyType="search"
+            placeholder="서비스명 검색"
+            placeholderTextColor={gray}
+            accessibilityLabel="서비스명 검색"
+            value={q}
+            onChangeText={search}
+          />
+          <P
+            accessibilityRole="button"
+            accessibilityLabel="검색"
+            onPress={() => searchInput.current?.focus()}
+            style={{
+              width: 44,
+              height: 44,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Icon name="search" color={gray} size={16} />
+          </P>
         </V>
-        <TextInput
-          style={[field, font(), { borderRadius: 8 }]}
-          placeholder="서비스명 검색"
-          placeholderTextColor={gray}
-          accessibilityLabel="서비스명 검색"
-          value={q}
-          onChangeText={search}
-        />
         <V style={[row, { gap: 5 }]}>
           <Dropdown
             label="카테고리"
             filter
             value={cat}
-            options={["카테고리", "영상", "음악", "기타"]}
+            options={["카테고리", ...categories]}
             set={filter}
           />
           <Dropdown
@@ -101,6 +115,23 @@ export function List({
             set={order}
           />
         </V>
+        <Btn on={register} fill={blue}>
+          + 구독 등록
+        </Btn>
+      </Card>
+      <Card s={{ minHeight: 90, justifyContent: "center", gap: 5 }}>
+        <V style={[row, { flexWrap: "wrap" }]}>
+          <V style={{ gap: 5 }}>
+            <T n={16} w={700}>
+              {results.length === items.length ? "전체 구독" : "검색 결과"}{" "}
+              {results.length}개
+            </T>
+            <T c={gray}>월 예상 합계</T>
+          </V>
+          <T n={22} w={700}>
+            {money(monthlyEstimate)}
+          </T>
+        </V>
       </Card>
       {results.map((s) => (
         <P key={s.id} onPress={() => open(s)} accessibilityRole="button">
@@ -112,27 +143,20 @@ export function List({
               </T>
             </V>
             <V style={row}>
-              <T c={gray}>
-                {period(s)} · {date(s.due, false)} 결제
+              <T c={gray} s={{ flexShrink: 1 }}>
+                {period(s)} ·{" "}
+                {scheduledOn(s)
+                  ? date(s.due, s.due.slice(0, 4) !== localDay().slice(0, 4)) +
+                    " 결제"
+                  : isActive(s) && s.cancel
+                    ? date(s.cancel, false) + " 해지 예정"
+                    : "예정된 결제 없음"}
               </T>
               <Badge>{s.state}</Badge>
             </V>
           </Card>
         </P>
       ))}
-      <Card s={{ minHeight: 90, justifyContent: "center", gap: 5 }}>
-        <T n={12} c={gray}>
-          총 {results.length}개 · 입력 금액 합계
-        </T>
-        <T n={24} c={blue} w={700}>
-          {money(sum)}
-        </T>
-        {Math.round(monthlyEstimate) !== sum && (
-          <T n={12} c={gray}>
-            월 예상 합계 {money(monthlyEstimate)}
-          </T>
-        )}
-      </Card>
     </>
   );
 }
@@ -159,7 +183,7 @@ export function Detail({
     ],
     ["결제 수단", s.method || "----"],
     ["결제 주기", period(s)],
-    ["다음 결제일", date(s.due)],
+    ["다음 결제일", scheduledOn(s) ? date(s.due) : "예정된 결제 없음"],
     ["구독 시작일", date(s.start)],
     ["해지 예정일", date(s.cancel)],
     ...(s.trial ? [["무료체험 종료일", date(s.trial)]] : []),
@@ -199,23 +223,30 @@ export function Detail({
           결제 예정 안내
         </T>
         <V>
-          <T c={gray} n={12}>
-            다음 결제일까지
-          </T>
-          <V style={row}>
-            <T n={36} w={700} c={blue}>
-              {countdown(s.due)}
-            </T>
-            <T s={{ flexShrink: 1 }}>
-              {date(s.due, false)} · <T w={700}>{money(s.price)}</T>
-            </T>
-          </V>
+          {scheduledOn(s) ? (
+            <>
+              {" "}
+              <T c={gray} n={12}>
+                다음 결제일까지
+              </T>
+              <V style={row}>
+                <T n={36} w={700} c={blue}>
+                  {countdown(s.due)}
+                </T>
+                <T s={{ flexShrink: 1 }}>
+                  {date(s.due, false)} · <T w={700}>{money(s.price)}</T>
+                </T>
+              </V>
+            </>
+          ) : (
+            <T c={gray}>예정된 결제가 없습니다.</T>
+          )}
         </V>
         <V
           style={[row, { borderTopWidth: 1, borderColor: line, paddingTop: 8 }]}
         >
           <T>결제 예정 알림</T>
-          <Badge wide>{isActive(s) ? "활성화" : "비활성화"}</Badge>
+          <Badge wide>{scheduledOn(s) ? "활성화" : "비활성화"}</Badge>
         </V>
         <Btn on={schedule} s={{ height: 41 }}>
           결제 일정 보기

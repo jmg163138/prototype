@@ -124,7 +124,7 @@ export function Intro({
                 ))}
               </V>
               <T n={11} c={gray}>
-                영상　　 음악　　 콘텐츠
+                OTT　　 음악　　 콘텐츠
               </T>
             </Card>
             <T

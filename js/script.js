@@ -49,7 +49,10 @@ intro.addEventListener('touchend', event => {
   moveSlide(dx < 0 ? 1 : -1);
 }, { passive: true });
 $('#skip').onclick = () => show('login');
-$('#back').onclick = () => show('intro');
+$('#back').onclick = () => {
+  slide = 0;
+  show('intro');
+};
 all('.social button').forEach(button => button.onclick = () => {
   location.href = 'subscriptions.html#home';
 });

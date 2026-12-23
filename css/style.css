@@ -10,7 +10,7 @@ body{background:#edf0f5;color:#252b36;font:400 14px/1.25 var(--font);letter-spac
  --bottom:env(safe-area-inset-bottom,0px);
  --bar:72px;
 }
-main,nav{width:min(calc(100% - 2 * var(--inset)),500px);margin:auto}
+main,nav{width:min(calc(100% - 2 * var(--inset)),390px);margin:auto}
 main{padding-top:var(--top);padding-bottom:var(--bottom)}
 main{background:#f5f6f8;min-height:100vh;min-height:100dvh;container-type:inline-size}
 button{padding:0;background:none;border:0;color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer}
@@ -170,7 +170,6 @@ nav button:first-child{background:var(--light);color:var(--blue)}
 .preview:nth-child(2) #dates span:nth-child(n+37){visibility:hidden}
 .reminder i[data-icon=bell]{color:#899de7}
 .legend{padding-top:8px}
-@media(min-width:420px){.stage{min-height:460px}}
 @media(max-width:350px){.list .row{gap:6px}.list .row>div{font-size:12px}}
 #intro{touch-action:pan-y pinch-zoom}
 @media(max-width:360px){

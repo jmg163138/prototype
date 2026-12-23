@@ -78,9 +78,22 @@ export function Icon({
     />
   );
 }
-export function Card({ children, s }: { children: ReactNode; s?: ViewStyle }) {
-  return (
-    <V style={[border, { borderRadius: 12, padding: 15 }, s]}>{children}</V>
+export function Card({
+  children,
+  s,
+  onPress,
+}: {
+  children: ReactNode;
+  s?: ViewStyle;
+  onPress?: () => void;
+}) {
+  const style = [border, { borderRadius: 12, padding: 15 }, s];
+  return onPress ? (
+    <P accessibilityRole="button" style={style} onPress={onPress}>
+      {children}
+    </P>
+  ) : (
+    <V style={style}>{children}</V>
   );
 }
 export function Btn({
@@ -140,6 +153,47 @@ export function Badge({
     </V>
   );
 }
+export function ServiceLogo({
+  brand,
+  size = 36,
+}: {
+  brand: number;
+  size?: number;
+}) {
+  const { logo, crop } = catalog[brand];
+  if (!crop)
+    return (
+      <Image
+        source={logo}
+        resizeMode={brand ? "cover" : "contain"}
+        style={{ height: brand ? size : 22, width: size }}
+      />
+    );
+  const scale = size / 44;
+  return (
+    <V
+      style={{
+        width: size,
+        height: size,
+        overflow: "hidden",
+        backgroundColor: "white",
+      }}
+    >
+      <Image
+        accessible={false}
+        source={logo}
+        resizeMode="stretch"
+        style={{
+          position: "absolute",
+          width: 582 * scale,
+          height: 567 * scale,
+          left: -crop[0] * scale,
+          top: -crop[1] * scale,
+        }}
+      />
+    </V>
+  );
+}
 export function Brand({
   item,
   desc = category(item),
@@ -157,7 +211,7 @@ export function Brand({
           height: size,
           borderRadius: 8,
           overflow: "hidden",
-          backgroundColor: dark,
+          backgroundColor: catalog[item.brand]?.crop ? "white" : dark,
           alignItems: "center",
           justifyContent: "center",
         }}
@@ -167,11 +221,7 @@ export function Brand({
             {Array.from(item.name)[0]}
           </T>
         ) : (
-          <Image
-            source={catalog[item.brand].logo}
-            resizeMode={item.brand ? "cover" : "contain"}
-            style={{ height: item.brand ? size : 22, width: size }}
-          />
+          <ServiceLogo brand={item.brand} size={size} />
         )}
       </V>
       <V style={{ flex: 1 }}>

@@ -6,6 +6,7 @@ import {
   Image,
   Platform,
   BackHandler,
+  DeviceEventEmitter,
   KeyboardAvoidingView,
   useWindowDimensions,
 } from "react-native";
@@ -13,14 +14,31 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { T, Icon, row, gray, blue, bg, line, border } from "./src/ui";
-import { initial, key, Sub, emptySubscription, category } from "./src/model";
+import {
+  localDay,
+  initial,
+  key,
+  Sub,
+  emptySubscription,
+  category,
+} from "./src/model";
 import { List, Detail } from "./src/Subscriptions";
 import Edit from "./src/Edit";
 import Home from "./src/Home";
 import { Intro, Login } from "./src/Intro";
+import Schedule from "./src/Schedule";
+
 type Page =
-  "intro" | "login" | "home" | "list" | "detail" | "edit" | "register";
+  | "schedule"
+  | "intro"
+  | "login"
+  | "home"
+  | "list"
+  | "detail"
+  | "edit"
+  | "register";
 const pages = {
+  schedule: ["", ""],
   intro: ["", ""],
   login: ["간편 로그인", ""],
   home: ["", ""],
@@ -32,6 +50,31 @@ const pages = {
 export default function App() {
   const { width, height } = useWindowDimensions();
   const short = height < 500;
+  const [unread, setUnread] = useState(false);
+  useEffect(() => {
+    const receive = () => setUnread(true);
+    const read = () => setUnread(false);
+    if (Platform.OS === "web") {
+      window.addEventListener("moa:notification", receive);
+      window.addEventListener("moa:notifications-read", read);
+      return () => {
+        window.removeEventListener("moa:notification", receive);
+        window.removeEventListener("moa:notifications-read", read);
+      };
+    }
+    const incoming = DeviceEventEmitter.addListener(
+      "moa:notification",
+      receive,
+    );
+    const cleared = DeviceEventEmitter.addListener(
+      "moa:notifications-read",
+      read,
+    );
+    return () => {
+      incoming.remove();
+      cleared.remove();
+    };
+  }, []);
   const [fonts, error] = useFonts({
     KR400: require("@expo-google-fonts/noto-sans-kr/400Regular/NotoSansKR_400Regular.ttf"),
     KR500: require("@expo-google-fonts/noto-sans-kr/500Medium/NotoSansKR_500Medium.ttf"),
@@ -46,7 +89,12 @@ export default function App() {
           ? "home"
           : "intro",
   );
-  const [origin, setOrigin] = useState<"home" | "list">("home");
+  const [origin, setOrigin] = useState<"home" | "list" | "schedule">("home");
+  const [selectedDay, chooseDay] = useState("");
+  function schedule(day = localDay()) {
+    chooseDay(day);
+    go("schedule");
+  }
   function register() {
     setOrigin(page === "list" ? "list" : "home");
     go("register");
@@ -65,7 +113,10 @@ export default function App() {
       .catch(() => fail(true))
       .finally(() => load(true));
   }, []);
-  function update(data: Sub[], to: Page) {
+  function update(data: Sub[], to: Page, saved?: Sub) {
+    if (saved && page === "edit" && origin === "schedule") {
+      if (item.due !== saved.due) chooseDay(saved.due);
+    }
     set(data);
     go(to);
     AsyncStorage.setItem(
@@ -76,24 +127,26 @@ export default function App() {
       .catch(() => fail(true));
   }
   function open(item: Sub) {
+    setOrigin(
+      page === "schedule" ? "schedule" : page === "home" ? "home" : "list",
+    );
     select(item.id);
     go("detail");
   }
   const item = items.find((s) => s.id === id)!;
   const back =
-    page === "register"
+    page === "register" || page === "detail"
       ? origin
       : page === "edit"
         ? "detail"
-        : page === "detail"
-          ? "list"
-          : page === "login"
-            ? "intro"
-            : null;
+        : page === "login"
+          ? "intro"
+          : null;
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (page === "login") move(0);
       if (back) go(back);
-      else if (page === "list") go("home");
+      else if (page === "list" || page === "schedule") go("home");
       else return false;
       return true;
     });
@@ -101,7 +154,10 @@ export default function App() {
   }, [page, origin]);
   if (!ready || (!fonts && !error)) return null;
   const intro = page === "intro",
-    nav = ["list", "detail", "home", "register"].includes(page),
+    calendar = page === "schedule",
+    nav = ["schedule", "list", "detail", "home", "register", "edit"].includes(
+      page,
+    ),
     home = page === "home";
   return (
     <SafeAreaProvider>
@@ -111,7 +167,7 @@ export default function App() {
           style={{
             flex: 1,
             width: "100%",
-            maxWidth: 500,
+            maxWidth: 390,
             alignSelf: "center",
             backgroundColor: intro ? "#F8FAFD" : bg,
           }}
@@ -139,7 +195,10 @@ export default function App() {
                 </T>
               </P>
             ) : nav ? (
-              <V
+              <P
+                accessibilityRole="button"
+                accessibilityLabel={unread ? "읽지 않은 알림" : "알림"}
+                onPress={() => setUnread(false)}
                 style={[
                   border,
                   {
@@ -151,7 +210,7 @@ export default function App() {
                 ]}
               >
                 <Icon name="bell" size={23} color="#555" />
-                {!home && (
+                {unread && (
                   <V
                     style={{
                       position: "absolute",
@@ -166,7 +225,7 @@ export default function App() {
                     }}
                   />
                 )}
-              </V>
+              </P>
             ) : null}
           </V>
           {failed && (
@@ -181,7 +240,13 @@ export default function App() {
             <Intro index={slide} move={move} login={() => go("login")} />
           ) : page === "login" ? (
             <>
-              <Title label="간편 로그인" back={() => go("intro")} />
+              <Title
+                label="간편 로그인"
+                back={() => {
+                  move(0);
+                  go("intro");
+                }}
+              />
               <Login done={() => go("home")} />
             </>
           ) : (
@@ -191,7 +256,7 @@ export default function App() {
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={{ paddingBottom: 28 }}
             >
-              {!home && page !== "register" && (
+              {!calendar && !home && page !== "register" && (
                 <Title
                   label={pages[page][0]}
                   back={back ? () => go(back) : undefined}
@@ -201,11 +266,11 @@ export default function App() {
                 style={{
                   paddingHorizontal:
                     width < 360 ? 12 : page === "detail" ? 26 : 20,
-                  paddingTop: home ? 16 : 0,
-                  gap: home ? 12 : 16,
+                  paddingTop: calendar ? 20 : home ? 16 : 0,
+                  gap: calendar ? 26 : home ? 12 : 16,
                 }}
               >
-                {!home && (
+                {!calendar && !home && (
                   <T
                     n={page === "detail" ? 12 : 14}
                     c={gray}
@@ -218,8 +283,21 @@ export default function App() {
                     {pages[page][1]}
                   </T>
                 )}
-                {home ? (
-                  <Home register={register} items={items} open={open} />
+                {calendar ? (
+                  <Schedule
+                    items={items}
+                    selected={selectedDay}
+                    choose={chooseDay}
+                    open={open}
+                  />
+                ) : home ? (
+                  <Home
+                    schedule={() => schedule()}
+                    list={() => go("list")}
+                    register={register}
+                    items={items}
+                    open={open}
+                  />
                 ) : page === "list" ? (
                   <List register={register} items={items} open={open} />
                 ) : page === "detail" ? (
@@ -229,10 +307,10 @@ export default function App() {
                     remove={() =>
                       update(
                         items.filter((s) => s.id !== id),
-                        "list",
+                        origin === "schedule" ? "schedule" : "list",
                       )
                     }
-                    schedule={() => scroll.current?.scrollToEnd()}
+                    schedule={() => schedule(item.due)}
                   />
                 ) : page === "register" ? (
                   <Edit
@@ -249,6 +327,7 @@ export default function App() {
                       update(
                         items.map((s) => (s.id === id ? edited : s)),
                         "detail",
+                        edited,
                       )
                     }
                   />
@@ -278,15 +357,24 @@ export default function App() {
                   "settings",
                 ] as const
               ).map((name, i) => {
-                const on = i === (home ? 0 : 1),
+                const on = i === (calendar ? 2 : home ? 0 : 1),
                   c = on ? blue : gray;
                 return (
                   <P
                     key={name}
-                    disabled={i > 1}
+                    disabled={i > 2}
                     accessibilityRole="tab"
-                    accessibilityState={{ selected: on }}
-                    onPress={() => go(i ? "list" : "home")}
+                    accessibilityState={{
+                      selected: on,
+                      disabled: i > 2,
+                    }}
+                    onPress={() =>
+                      i === 2
+                        ? calendar
+                          ? undefined
+                          : schedule()
+                        : go(i ? "list" : "home")
+                    }
                     style={{ flex: 1, alignItems: "center" }}
                   >
                     <V
