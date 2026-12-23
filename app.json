@@ -1,0 +1,10 @@
+{
+  "expo": {
+    "name": "MOA",
+    "slug": "moa-subscriptions",
+    "version": "1.0.0",
+    "userInterfaceStyle": "light",
+    "ios": { "bundleIdentifier": "com.moa.prototype" },
+    "android": { "package": "com.moa.prototype" }
+  }
+}
