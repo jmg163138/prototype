@@ -1,5 +1,11 @@
 import React from "react";
-import { View as V, Image, Pressable as P, ScrollView } from "react-native";
+import {
+  View as V,
+  Image,
+  Pressable as P,
+  ScrollView,
+  useWindowDimensions,
+} from "react-native";
 import { T, Card, Btn, row, gray, Icon, line } from "./ui";
 const slides = [
   [
@@ -31,6 +37,8 @@ export function Intro({
   move: (i: number) => void;
   login: () => void;
 }) {
+  const { width, height } = useWindowDimensions();
+  const compact = width < 360 || height < 740;
   const [cat, title, em, desc] = slides[index];
 
   const start = React.useRef([0, 0]);
@@ -38,10 +46,10 @@ export function Intro({
     <ScrollView
       contentContainerStyle={{
         flexGrow: 1,
-        padding: 24,
-        paddingTop: 36,
+        padding: compact ? 16 : 24,
+        paddingTop: compact ? 12 : 36,
         justifyContent: "space-between",
-        gap: 28,
+        gap: compact ? 16 : 28,
       }}
       onTouchStart={(e) =>
         (start.current = [e.nativeEvent.pageX, e.nativeEvent.pageY])
@@ -60,10 +68,10 @@ export function Intro({
           {cat}
         </T>
         <V>
-          <T n={30} w={700}>
+          <T n={compact ? 25 : 30} w={700}>
             {title}
           </T>
-          <T n={30} w={700} c={accent}>
+          <T n={compact ? 25 : 30} w={700} c={accent}>
             {em}
           </T>
         </V>
@@ -267,7 +275,11 @@ export function Intro({
                   <V key={i} style={{ flex: 1, gap: 10 }}>
                     <Image
                       source={img}
-                      style={{ width: "100%", height: 183, borderRadius: 14 }}
+                      style={{
+                        width: "100%",
+                        height: compact ? 148 : 183,
+                        borderRadius: 14,
+                      }}
                     />
                     <T n={11} w={700}>
                       {i ? "하이큐!" : "뭔가 작고 귀여운 녀석"}{" "}
@@ -325,6 +337,7 @@ export function Intro({
   );
 }
 export function Login({ done }: { done: () => void }) {
+  const { height } = useWindowDimensions();
   return (
     <ScrollView
       contentContainerStyle={{ alignItems: "center", paddingVertical: 15 }}
@@ -333,7 +346,7 @@ export function Login({ done }: { done: () => void }) {
         source={require("../assets/wallet.png")}
         style={{
           width: "85%",
-          maxWidth: 331,
+          maxWidth: Math.min(331, Math.max(140, height * 0.4)),
           aspectRatio: 331 / 279,
           height: undefined,
         }}

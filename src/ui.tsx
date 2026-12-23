@@ -186,7 +186,17 @@ export function Popup({
   children: ReactNode;
 }) {
   return (
-    <Modal transparent visible onRequestClose={close}>
+    <Modal
+      transparent
+      visible
+      supportedOrientations={[
+        "portrait",
+        "portrait-upside-down",
+        "landscape-left",
+        "landscape-right",
+      ]}
+      onRequestClose={close}
+    >
       <V
         style={{
           flex: 1,
@@ -210,7 +220,9 @@ export function Popup({
             padding: 20,
           }}
         >
-          {children}
+          <ScrollView keyboardShouldPersistTaps="handled">
+            {children}
+          </ScrollView>
         </V>
       </V>
     </Modal>
@@ -230,7 +242,8 @@ export function Select({
   placeholder?: string;
 }) {
   const [open, toggle] = useState(false);
-  const compact = useWindowDimensions().width < 365 && filter;
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width / fontScale < 365 && filter;
   return (
     <>
       <P
@@ -241,7 +254,8 @@ export function Select({
           field,
           filter
             ? {
-                height: 44,
+                minHeight: 44,
+                height: "auto",
                 borderRadius: 8,
                 borderColor: line,
                 paddingHorizontal: compact ? 2 : 6,
@@ -264,21 +278,19 @@ export function Select({
       </P>
       {open && (
         <Popup close={() => toggle(false)}>
-          <ScrollView>
-            {options.map((opt) => (
-              <P
-                key={opt}
-                onPress={(e) => {
-                  e.stopPropagation();
-                  toggle(false);
-                  set(opt);
-                }}
-                style={{ minHeight: 46, justifyContent: "center" }}
-              >
-                <T c={opt === value ? blue : dark}>{opt || placeholder}</T>
-              </P>
-            ))}
-          </ScrollView>
+          {options.map((opt) => (
+            <P
+              key={opt}
+              onPress={(e) => {
+                e.stopPropagation();
+                toggle(false);
+                set(opt);
+              }}
+              style={{ minHeight: 46, justifyContent: "center" }}
+            >
+              <T c={opt === value ? blue : dark}>{opt || placeholder}</T>
+            </P>
+          ))}
         </Popup>
       )}
     </>

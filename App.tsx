@@ -7,6 +7,7 @@ import {
   Platform,
   BackHandler,
   KeyboardAvoidingView,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
@@ -27,6 +28,8 @@ const pages = {
   edit: ["구독 수정", "기존 구독 정보를 변경하세요."],
 };
 export default function App() {
+  const { width, height } = useWindowDimensions();
+  const short = height < 500;
   const [fonts, error] = useFonts({
     KR400: require("@expo-google-fonts/noto-sans-kr/400Regular/NotoSansKR_400Regular.ttf"),
     KR500: require("@expo-google-fonts/noto-sans-kr/500Medium/NotoSansKR_500Medium.ttf"),
@@ -94,7 +97,7 @@ export default function App() {
           style={{
             flex: 1,
             width: "100%",
-            maxWidth: Platform.OS === "web" ? 500 : undefined,
+            maxWidth: 500,
             alignSelf: "center",
             backgroundColor: intro ? "#F8FAFD" : bg,
           }}
@@ -103,7 +106,7 @@ export default function App() {
             style={[
               row,
               {
-                height: 64,
+                height: short ? 52 : 64,
                 paddingHorizontal: 20,
                 backgroundColor: intro ? "#F8FAFD" : "white",
                 borderBottomWidth: intro ? 0 : 1,
@@ -179,7 +182,8 @@ export default function App() {
               )}
               <V
                 style={{
-                  paddingHorizontal: page === "detail" ? 26 : 20,
+                  paddingHorizontal:
+                    width < 360 ? 12 : page === "detail" ? 26 : 20,
                   paddingTop: home ? 16 : 0,
                   gap: home ? 12 : 16,
                 }}
@@ -232,7 +236,7 @@ export default function App() {
               style={[
                 row,
                 {
-                  height: 72,
+                  height: short ? 56 : 72,
                   backgroundColor: "white",
                   borderTopWidth: 1,
                   borderColor: line,
@@ -264,10 +268,10 @@ export default function App() {
                       style={{
                         width: "87%",
                         maxWidth: 68,
-                        height: 57,
+                        height: short ? 48 : 57,
                         alignItems: "center",
                         justifyContent: "center",
-                        gap: 4,
+                        gap: short ? 2 : 4,
                         backgroundColor: on ? "#EAF0FF" : "white",
                         borderRadius: 10,
                       }}

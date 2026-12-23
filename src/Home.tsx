@@ -1,5 +1,5 @@
 import React from "react";
-import { View as V, Pressable as P } from "react-native";
+import { View as V, Pressable as P, useWindowDimensions } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { T, Card, Btn, row, blue, gray, Brand, Icon, line } from "./ui";
 import { Sub, category, date, money, total, sorted, countdown } from "./model";
@@ -12,6 +12,8 @@ export default function Home({
   open: (s: Sub) => void;
   list: () => void;
 }) {
+  const { width, fontScale } = useWindowDimensions();
+  const stack = Math.min(width, 500) / fontScale < 350;
   const active = sorted(items.filter((s) => s.state === "이용 중")),
     sum = total(active);
   const demo = items.length === 5 && !items.some((s) => s.saved);
@@ -67,12 +69,14 @@ export default function Home({
           </Btn>
         </V>
       </Card>
-      <V style={[row, { alignItems: "stretch", gap: 12 }]}>
+      <V
+        style={stack ? { gap: 12 } : [row, { alignItems: "stretch", gap: 12 }]}
+      >
         {["이용 중인 구독", "다음 결제"].map((label, i) => (
           <Card
             key={label}
             s={{
-              flex: 1,
+              flex: stack ? undefined : 1,
               minHeight: 86,
               padding: 9,
               justifyContent: "space-between",
@@ -213,7 +217,7 @@ export default function Home({
                 <V key={i} style={{ alignItems: "center", gap: 7 }}>
                   <V
                     style={{
-                      width: 26,
+                      width: stack ? 18 : 26,
                       height: h,
                       borderRadius: 5,
                       backgroundColor: i === 5 ? blue : "#B6C8F8",

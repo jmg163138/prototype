@@ -55,7 +55,10 @@ export default function Edit({
   const [s, change] = useState(() => draft(item)),
     [expanded, expand] = useState(true),
     [error, warn] = useState("");
-  const narrow = useWindowDimensions().width < 370;
+  const { width, fontScale } = useWindowDimensions();
+  const available = Math.min(500, width) / fontScale;
+  const narrow = available < 370;
+  const stacked = available < 330;
   const prices: Record<string, number> = catalog[s.brand].prices as Record<
     string,
     number
@@ -111,8 +114,8 @@ export default function Edit({
             onChangeText={rename}
           />
         </Field>
-        <V style={pair}>
-          <Field half label="카테고리" required>
+        <V style={stacked ? columns : pair}>
+          <Field half={!stacked} label="카테고리" required>
             <V
               style={[field, { justifyContent: "center", backgroundColor: bg }]}
             >
@@ -123,7 +126,7 @@ export default function Edit({
               </T>
             </V>
           </Field>
-          <Field half label="구독 상태" required>
+          <Field half={!stacked} label="구독 상태" required>
             <Select
               value={s.state}
               options={["이용 중", "일시 정지", "해지"]}
@@ -131,15 +134,15 @@ export default function Edit({
             />
           </Field>
         </V>
-        <V style={pair}>
-          <Field half label="요금제" required>
+        <V style={stacked ? columns : pair}>
+          <Field half={!stacked} label="요금제" required>
             <Select
               value={s.plan}
               options={Object.keys(prices)}
               set={(plan) => patch({ plan, price: prices[plan] })}
             />
           </Field>
-          <Field half label="결제 금액" required>
+          <Field half={!stacked} label="결제 금액" required>
             <V style={[field, row, { backgroundColor: bg }]}>
               <T>{money(s.price).slice(0, -1)}</T>
               <T c={gray}>원</T>
